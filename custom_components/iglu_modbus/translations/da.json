@@ -1,0 +1,1101 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "IGLU Modbus",
+        "description": "Modbus TCP-forbindelse til varmepumpens Tinker Board. Modbus-serveren skal være slået til i IGLU-webfladen (Modbus server → TCP, Enable server). Kun én Modbus-klient ad gangen.",
+        "data": {
+          "host": "IP-adresse",
+          "port": "Port",
+          "unit_id": "Modbus-ID (unit)",
+          "language": "Sprog i dashboard-kortet"
+        },
+        "data_description": {
+          "host": "Pumpens IP-adresse på dit netværk.",
+          "port": "Modbus TCP-porten, som er sat i pumpens webside. IGLU's standard er 11502.",
+          "unit_id": "Modbus ID (også kaldet unit eller slave id) sat i pumpens webside under Modbus server. IGLU's standard er 3. Den skal passe præcist, ellers svarer pumpen ikke.",
+          "language": "Automatisk følger sproget for Home Assistant-brugeren. Vælg et sprog for altid at bruge det i kortet, også på tablets. Entitetsnavne i selve Home Assistant følger Home Assistant-sproget."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Kunne ikke forbinde eller læse softwareversionen.",
+      "unknown": "Uventet fejl.",
+      "old_integration_active": "Den gamle IGLU-integration (iglu_heatpump) er stadig indlæst. Deaktivér eller fjern den først - pumpen tillader kun én Modbus-klient."
+    },
+    "abort": {
+      "already_configured": "Denne varmepumpe er allerede sat op."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Indstillinger",
+        "data": {
+          "fast_interval": "Hurtigt interval i sekunder (temperaturer, effekt, status)",
+          "address_offset": "Adresseforskydning (dokumenteret adresse + forskydning = Modbus-adresse)",
+          "word_order": "Ordrækkefølge for 32-bit tællere",
+          "bit_address_offset": "Adresseforskydning for bit-registre (alarmer/status)",
+          "control_code": "Kode til styring (kun tal, tom = ingen kode)",
+          "auto_lock_minutes": "Lås styring automatisk efter (minutter, 0 = aldrig)",
+          "language": "Sprog i dashboard-kortet",
+          "notify_ha": "Besked i Home Assistant ved alarmer og advarsler",
+          "notify_warnings": "Send også besked ved advarsler"
+        },
+        "data_description": {
+          "fast_interval": "Hvor ofte temperaturer, effekt og status aflæses. 60 s er nok til de fleste; lavere værdier belaster pumpen mere.",
+          "address_offset": "Normalt -1: producentens dokument tæller fra 1, Modbus fra 0. Ændres kun hvis værdier ser forkerte ud.",
+          "word_order": "Rækkefølgen af de to 16-bit ord i 32-bit tællere. Lad stå på automatisk, medmindre tællere ser forkerte ud.",
+          "bit_address_offset": "Som adresse-offset, men for alarm-/statusbit-registre.",
+          "control_code": "Valgfri kode (kun cifre) der kræves for at låse op for skrivning til pumpen. Gemmes i klartekst i Home Assistant-konfigurationen.",
+          "auto_lock_minutes": "Låser styringen igen efter så mange minutter. 0 = aldrig.",
+          "language": "Automatisk følger sproget for Home Assistant-brugeren. Vælg et sprog for altid at bruge det i kortet, også på tablets. Entitetsnavne i selve Home Assistant følger Home Assistant-sproget.",
+          "notify_ha": "Én besked pr. alarm, indtil den er markeret. Alarmer gentages hver 12. time, mens de er aktive og ikke markeret; advarsler kun én gang. Check fjerner beskeden.",
+          "notify_warnings": "Advarsler sendes én gang med normal prioritet."
+        }
+      }
+    },
+    "error": {
+      "code_digits": "Koden må kun indeholde tal."
+    }
+  },
+  "selector": {
+    "word_order": {
+      "options": {
+        "auto": "Automatisk",
+        "hi_lo": "Høj ord først",
+        "lo_hi": "Lav ord først"
+      }
+    },
+    "language": {
+      "options": {
+        "auto": "Automatisk (følg Home Assistant)",
+        "en": "English",
+        "da": "Dansk"
+      }
+    }
+  },
+  "services": {
+    "read_registers": {
+      "name": "Læs registre",
+      "description": "Læser rå registre fra varmepumpen (til fejlfinding).",
+      "fields": {
+        "address": {
+          "name": "Adresse",
+          "description": "Startadresse"
+        },
+        "count": {
+          "name": "Antal",
+          "description": "Antal registre"
+        },
+        "documented_address": {
+          "name": "Dokumenteret adresse",
+          "description": "Til: adressen fra IGLU-arket (forskydning lægges til). Fra: rå Modbus-adresse."
+        },
+        "bit_register": {
+          "name": "Bit-register",
+          "description": "Brug forskydningen for bit-registre."
+        }
+      }
+    },
+    "write_setting": {
+      "name": "Skriv indstilling",
+      "description": "Skriver ét setpunkt til varmepumpen (kræver at skrivning er slået til).",
+      "fields": {
+        "setting": {
+          "name": "Indstilling",
+          "description": "Entity key"
+        },
+        "value": {
+          "name": "Værdi",
+          "description": ""
+        }
+      }
+    },
+    "set_heating_curve": {
+      "name": "Sæt varmekurve 1",
+      "description": "Skriver alle 9 punkter (-20 til +20 °C) til varmekurve 1.",
+      "fields": {
+        "values": {
+          "name": "Værdier",
+          "description": "9 values, -20 to +20"
+        }
+      }
+    },
+    "acknowledge_alarms": {
+      "name": "Check alarmer",
+      "description": "Markér alarmlogens poster som kontrolleret i Home Assistant (der skrives intet til varmepumpen). Uden nøgle markeres alle poster.",
+      "fields": {
+        "key": {
+          "name": "Alarmnøgle",
+          "description": "Registernøgle for én alarm, f.eks. iglu_external_trip. Lad feltet stå tomt for at checke alle."
+        }
+      }
+    },
+    "simulate_alarm": {
+      "name": "Simulér alarm",
+      "description": "Testalarm til alarmloggen og dashboardet. Værdien ændres kun inde i Home Assistant; der læses eller skrives intet på varmepumpen. Den slutter af sig selv efter de valgte minutter.",
+      "fields": {
+        "key": {
+          "name": "Alarmnøgle",
+          "description": "Registernøgle for alarmen eller advarslen, f.eks. iglu_external_trip."
+        },
+        "active": {
+          "name": "Aktiv",
+          "description": "Til = start testalarmen, fra = slut den nu."
+        },
+        "minutes": {
+          "name": "Slutter efter (minutter)",
+          "description": "Testalarmen slutter af sig selv efter dette tidsrum."
+        },
+        "notify": {
+          "name": "Send besked",
+          "description": "Send en rigtig besked for denne testalarm (normalt er testalarmer lydløse)."
+        }
+      }
+    },
+    "delete_test_alarms": {
+      "name": "Slet testalarmer",
+      "description": "Stopper alle testalarmer og sletter kun testposterne i alarmloggen. Rigtige alarmer beholdes. Der læses eller skrives intet på varmepumpen."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "iglu_external_trip": {
+        "name": "Ekstern udkobling"
+      },
+      "iglu_in_pump_blocked": {
+        "name": "Cirkulationspumpe blokeret"
+      },
+      "iglu_in_pump_electrical_error": {
+        "name": "Cirkulationspumpe elektrisk fejl"
+      },
+      "iglu_no_water_flow": {
+        "name": "Intet vandflow"
+      },
+      "iglu_water_out_t_low": {
+        "name": "Fremløbstemperatur lav"
+      },
+      "iglu_water_flow_disruption": {
+        "name": "Vandflow afbrudt"
+      },
+      "iglu_parameter_error": {
+        "name": "Konfigurationsfejl"
+      },
+      "iglu_outdoor_unit_error": {
+        "name": "Udedel fejl"
+      },
+      "iglu_outdoor_unit_comm_kit_error": {
+        "name": "Udedel kommunikationskit fejl"
+      },
+      "iglu_outdoor_unit_comm_error": {
+        "name": "Udedel kommunikationsfejl"
+      },
+      "iglu_hot_water_prep_long": {
+        "name": "Varmt vand tager for lang tid"
+      },
+      "iglu_in_pump_t_high": {
+        "name": "Cirkulationspumpe høj temperatur"
+      },
+      "iglu_in_pump_run_error": {
+        "name": "Cirkulationspumpe driftsfejl"
+      },
+      "iglu_heater_cb_trip": {
+        "name": "Elpatron sikring udløst"
+      },
+      "iglu_disinfection_fail": {
+        "name": "Legionellasikring mislykkedes"
+      },
+      "iglu_in_circuit_dt_high": {
+        "name": "Delta T indekreds høj"
+      },
+      "iglu_freeze_warning": {
+        "name": "Frostadvarsel"
+      },
+      "iglu_water_out_t_high": {
+        "name": "Fremløbstemperatur høj"
+      },
+      "iglu_water_out_t_too_high": {
+        "name": "Fremløbstemperatur for høj"
+      },
+      "iglu_buffer_t_error": {
+        "name": "Buffertank føler fejl"
+      },
+      "iglu_boiler_t_error": {
+        "name": "Varmtvandsbeholder føler fejl"
+      },
+      "iglu_indoor_t_error": {
+        "name": "Indetemperatur føler fejl"
+      },
+      "iglu_in_pump_pwm_error": {
+        "name": "Cirkulationspumpe PWM fejl"
+      },
+      "iglu_slave_master_comm_error": {
+        "name": "Slave/master kommunikationsfejl"
+      },
+      "iglu_floor_t_error": {
+        "name": "Gulvføler fejl"
+      },
+      "iglu_cooling_t_error": {
+        "name": "Køleføler fejl"
+      },
+      "iglu_alarm": {
+        "name": "Alarm"
+      },
+      "iglu_warning": {
+        "name": "Advarsel"
+      },
+      "iglu_ready_ok": {
+        "name": "Klar"
+      },
+      "iglu_winter": {
+        "name": "Vintertilstand"
+      },
+      "iglu_heating_rq": {
+        "name": "Varmebehov"
+      },
+      "iglu_hot_water_rq": {
+        "name": "Varmtvandsbehov"
+      },
+      "iglu_cooling_rq": {
+        "name": "Passiv køling behov"
+      },
+      "iglu_active_cooling_rq": {
+        "name": "Aktiv køling behov"
+      },
+      "iglu_disinfection_on": {
+        "name": "Legionellasikring aktiv"
+      },
+      "iglu_defrost": {
+        "name": "Afrimning"
+      },
+      "iglu_heater_rq": {
+        "name": "Elpatron behov"
+      },
+      "iglu_emg_heating_on": {
+        "name": "Nødopvarmning elpatron"
+      },
+      "iglu_not_enough_power": {
+        "name": "Ikke nok effekt"
+      },
+      "iglu_four_way_valve_on": {
+        "name": "4-vejsventil"
+      },
+      "iglu_flow_switch_detected": {
+        "name": "Flowafbryder registreret"
+      },
+      "iglu_external_start_on": {
+        "name": "Ekstern start"
+      },
+      "iglu_low_t_start": {
+        "name": "Lavtemperaturstart"
+      },
+      "iglu_compressor_on": {
+        "name": "Kompressor"
+      },
+      "iglu_cooling_en": {
+        "name": "Passiv køling aktiveret"
+      },
+      "iglu_comm_kit_on": {
+        "name": "Kommunikationskit"
+      },
+      "iglu_heating_mode_on": {
+        "name": "Varmetilstand"
+      },
+      "iglu_hot_water_mode_on": {
+        "name": "Varmtvandstilstand"
+      },
+      "iglu_cooling_mode_on": {
+        "name": "Køletilstand"
+      },
+      "iglu_outdoor_unit_test_mode": {
+        "name": "Udedel testtilstand"
+      },
+      "iglu_thermal_on": {
+        "name": "Termisk drift"
+      },
+      "iglu_compressor_deactivated_due_to_safety": {
+        "name": "Kompressor sikkerhedsstop"
+      },
+      "iglu_in_pump_start": {
+        "name": "Cirkulationspumpe"
+      },
+      "iglu_hot_water_valve_start": {
+        "name": "Varmtvandsventil"
+      },
+      "iglu_heater_3kw_start": {
+        "name": "Elpatron 3 kW"
+      },
+      "iglu_heater_6kw_start": {
+        "name": "Elpatron 6 kW"
+      },
+      "iglu_buffer_pump_start": {
+        "name": "Buffertankpumpe"
+      },
+      "iglu_cooling_gear_start": {
+        "name": "Passiv køling"
+      },
+      "iglu_fan_start": {
+        "name": "Udedel ventilator"
+      },
+      "iglu_slave_master_communication_error_01": {
+        "name": "Slave/master kommunikationsfejl 1"
+      },
+      "iglu_slave_master_communication_error_02": {
+        "name": "Slave/master kommunikationsfejl 2"
+      },
+      "iglu_slave_master_communication_error_03": {
+        "name": "Slave/master kommunikationsfejl 3"
+      },
+      "iglu_slave_master_communication_error_04": {
+        "name": "Slave/master kommunikationsfejl 4"
+      },
+      "iglu_slave_master_communication_error_05": {
+        "name": "Slave/master kommunikationsfejl 5"
+      },
+      "iglu_slave_master_communication_error_06": {
+        "name": "Slave/master kommunikationsfejl 6"
+      },
+      "iglu_slave_master_communication_error_07": {
+        "name": "Slave/master kommunikationsfejl 7"
+      },
+      "iglu_slave_master_communication_error_08": {
+        "name": "Slave/master kommunikationsfejl 8"
+      },
+      "iglu_slave_master_communication_error_09": {
+        "name": "Slave/master kommunikationsfejl 9"
+      },
+      "iglu_slave_master_communication_error_10": {
+        "name": "Slave/master kommunikationsfejl 10"
+      },
+      "iglu_slave_master_communication_error_11": {
+        "name": "Slave/master kommunikationsfejl 11"
+      },
+      "iglu_slave_master_communication_error_12": {
+        "name": "Slave/master kommunikationsfejl 12"
+      },
+      "iglu_slave_master_communication_error_13": {
+        "name": "Slave/master kommunikationsfejl 13"
+      },
+      "iglu_slave_master_communication_error_14": {
+        "name": "Slave/master kommunikationsfejl 14"
+      },
+      "iglu_slave_master_communication_error_15": {
+        "name": "Slave/master kommunikationsfejl 15"
+      },
+      "iglu_slave_master_communication_error_16": {
+        "name": "Slave/master kommunikationsfejl 16"
+      },
+      "iglu_on": {
+        "name": "Varmepumpe tændt"
+      },
+      "iglu_comfort": {
+        "name": "Komforttilstand"
+      },
+      "iglu_eco": {
+        "name": "ECO-tilstand"
+      },
+      "iglu_hot_water_en": {
+        "name": "Varmt vand aktiveret"
+      },
+      "iglu_external_start_en": {
+        "name": "Ekstern start aktiveret"
+      },
+      "iglu_active_cooling_en": {
+        "name": "Aktiv køling aktiveret"
+      },
+      "iglu_outdoor_unit_silent_mode_en": {
+        "name": "Udedel lydsvag tilstand"
+      },
+      "iglu_reset_alm": {
+        "name": "Nulstil alarmer"
+      },
+      "iglu_reset_counters": {
+        "name": "Heat pump reset counters"
+      },
+      "iglu_buffer_tank": {
+        "name": "Buffer tank exists"
+      },
+      "iglu_no_indoor_t": {
+        "name": "Indoor temperature not used"
+      },
+      "iglu_indoor_t_hw": {
+        "name": "Indoor temperature hardwired"
+      },
+      "iglu_adaptive_curve_en": {
+        "name": "Adaptive_Curve_En"
+      },
+      "iglu_external_trip_en": {
+        "name": "External trip enable"
+      },
+      "iglu_has_mixing_valve": {
+        "name": "Mixing valve exists"
+      },
+      "iglu_has_cooling_mixing": {
+        "name": "Cooling mixing valve exists"
+      },
+      "iglu_service_mode": {
+        "name": "Service mode ON"
+      },
+      "iglu_service_in_pump_start": {
+        "name": "Indoor circuit pump service start"
+      },
+      "iglu_service_hot_water_valve_start": {
+        "name": "Boiler valve service start"
+      },
+      "iglu_service_cooling_gear_start": {
+        "name": "Cooling gear service start"
+      },
+      "iglu_service_heater_3kw_start": {
+        "name": "Electric heater 3kw service start"
+      },
+      "iglu_service_heater_6kw_start": {
+        "name": "Electric heater 6kw service start"
+      },
+      "iglu_service_buffer_pump_start": {
+        "name": "Buffer tank pump service start"
+      },
+      "iglu_boiler": {
+        "name": "Boiler exists"
+      },
+      "iglu_active_cooling": {
+        "name": "Active cooling exists"
+      },
+      "iglu_slave_with_passive_cooling": {
+        "name": "Passive cooling exists"
+      }
+    },
+    "sensor": {
+      "iglu_mono_unit_refrigerent": {
+        "name": "Kølemiddel",
+        "state": {
+          "r410a": "R410A",
+          "r290": "R290"
+        }
+      },
+      "iglu_sw_version": {
+        "name": "Softwareversion"
+      },
+      "iglu_extension_type": {
+        "name": "Udvidelseskort",
+        "state": {
+          "ww_danfoss_061v_08m": "WW Danfoss 061V+08M",
+          "ww_danfoss_08m_08m": "WW Danfoss 08M+08M",
+          "ww_danfoss_061v_06d": "WW Danfoss 061V+06D",
+          "ww_danfoss_152v": "WW Danfoss 152V",
+          "ww_danfoss_15b": "WW Danfoss 15B",
+          "ww_danfoss_20b": "WW Danfoss 20B",
+          "ww_danfoss_20b_secmono": "WW Danfoss 20B+SecMono",
+          "ww_siemens_pol468_85": "WW Siemens POL468.85",
+          "aw_danfoss_08m": "AW Danfoss 08M",
+          "mc_danfoss_061v_master": "MC Danfoss 061V Master",
+          "mc_danfoss_08m_master": "MC Danfoss 08M Master",
+          "ww_carel": "WW Carel",
+          "aw_split_carel": "AW Split Carel",
+          "aw_mono_carel": "AW Mono Carel",
+          "mc_carel": "MC Carel"
+        }
+      },
+      "iglu_outdoor_unit_comm_kit_error_code": {
+        "name": "Kommunikationskit fejlkode"
+      },
+      "iglu_outdoor_hour_avg": {
+        "name": "Udetemperatur timegennemsnit"
+      },
+      "iglu_outdoor_min_avg": {
+        "name": "Udetemperatur minutgennemsnit"
+      },
+      "iglu_system_type": {
+        "name": "Systemtype",
+        "state": {
+          "water_water": "Vand-vand",
+          "air_water_split": "Luft-vand split",
+          "air_water_mono": "Luft-vand mono",
+          "air_water_split_ht": "Luft-vand split HT"
+        }
+      },
+      "iglu_controll_mode": {
+        "name": "Styringstilstand",
+        "state": {
+          "water_out": "Fremløb",
+          "water_in": "Retur",
+          "buffer": "Buffertank"
+        }
+      },
+      "iglu_liquid_line_t": {
+        "name": "Væskeledning temperatur"
+      },
+      "iglu_outdoor_unit_error_code": {
+        "name": "Udedel fejlkode",
+        "state": {
+          "no_error": "Ingen fejl",
+          "comm_errort": "Comm ErrorT",
+          "adress_duplicate": "Adress duplicate",
+          "indoor_adress_incomplete": "Indoor adress incomplete",
+          "modbus_comm_error": "Modbus comm error",
+          "eeprom_error": "EEPROM error",
+          "emergency_error": "Emergency error",
+          "commkit_outdoor_unit_com_matching_errror": "Commkit-Outdoor Unit com  (matching) errror",
+          "commkit_outdoor_unit_com_errror": "Commkit-Outdoor Unit com errror",
+          "inverter_comm_error": "Inverter comm error",
+          "outdoor_unit_t_error": "Outdoor unit T error",
+          "condenser_t_error": "Condenser T error",
+          "dischange_t_error": "Dischange T error",
+          "olp_sensor_error": "OLP sensor error",
+          "compressor_freezing": "Compressor freezing",
+          "compressor_overload": "Compressor overload",
+          "high_pressure": "High Pressure",
+          "discharge_overheated": "Discharge overheated",
+          "power_source_error": "Power source error",
+          "heating_operation_blocked": "Heating operation blocked",
+          "cooling_operation_blocked": "Cooling operation blocked",
+          "fan1_error": "Fan1 error",
+          "compressor_startup_error": "Compressor startup error",
+          "pfc_over_current_error": "PFC over current error",
+          "olp_is_overheated": "OLP is overheated",
+          "ipm_overcurrent": "IPM overcurrent",
+          "compressor_v_limit_error": "Compressor V limit error",
+          "dc_link_over_under_voltage": "DC link over-under voltage",
+          "compressor_rotation_error": "Compressor rotation error",
+          "compressor_current_sensor_error": "Compressor current sensor error",
+          "dc_link_voltage_error": "DC link voltage error",
+          "outdoor_eeprom_error": "Outdoor EEPROM error",
+          "ipm_or_pfcm_t_error": "IPM or PFCM T error",
+          "fan_2_error": "Fan 2 error",
+          "hw_dc_link_over_voltage": "HW DC link over voltage",
+          "pfc_overload": "PFC overload",
+          "input_current_sensor_error": "Input current sensor error",
+          "ac_input_voltage_sensor_error": "AC input Voltage sensor error",
+          "ipm_overheated": "IPM overheated",
+          "gas_leak_error": "Gas leak error",
+          "inverter_eeprom_error": "Inverter EEprom error",
+          "water_in_t_sensor_error": "Water In T sensor error",
+          "water_out_t_sensor_error": "Water Out T sensor error",
+          "refrigenerant_gas_inlet_t_sensor_error": "Refrigenerant gas inlet T sensor error",
+          "flow_switch_open_error": "Flow switch open error"
+        }
+      },
+      "iglu_refrigenerant_compressor_t": {
+        "name": "Kompressor afgangstemperatur"
+      },
+      "iglu_refrigenerant_evaporator_t": {
+        "name": "Fordamper temperatur"
+      },
+      "iglu_top_shell_t": {
+        "name": "Kompressor topskal temperatur"
+      },
+      "iglu_outdoor_t": {
+        "name": "Udetemperatur"
+      },
+      "iglu_water_out_t": {
+        "name": "Fremløbstemperatur"
+      },
+      "iglu_water_in_t": {
+        "name": "Returtemperatur"
+      },
+      "iglu_boiler_t": {
+        "name": "Varmtvandstemperatur"
+      },
+      "iglu_buffer_t": {
+        "name": "Buffertank temperatur"
+      },
+      "iglu_indoor_t": {
+        "name": "Indetemperatur"
+      },
+      "iglu_fan1_speed": {
+        "name": "Ventilator 1 hastighed"
+      },
+      "iglu_cooling_t": {
+        "name": "Køletemperatur"
+      },
+      "iglu_cooling_mixing_valve_sp": {
+        "name": "Køleblandeventil"
+      },
+      "iglu_eev_pv": {
+        "name": "Ekspansionsventil position"
+      },
+      "iglu_floor_t": {
+        "name": "Gulvtemperatur"
+      },
+      "iglu_in_pump_sp": {
+        "name": "Cirkulationspumpe hastighed"
+      },
+      "iglu_compressor_sp": {
+        "name": "Kompressor modulering"
+      },
+      "iglu_target_water_t": {
+        "name": "Mål fremløbstemperatur"
+      },
+      "iglu_current": {
+        "name": "Kompressor strøm"
+      },
+      "iglu_mixing_valve_sp": {
+        "name": "Blandeventil"
+      },
+      "iglu_fan2_speed": {
+        "name": "Ventilator 2 hastighed"
+      },
+      "iglu_floor_curve_sp": {
+        "name": "Gulv PID setpunkt"
+      },
+      "iglu_curve_sp": {
+        "name": "Varmekurve setpunkt"
+      },
+      "iglu_pid_indoor_out": {
+        "name": "Indetemperatur PID output"
+      },
+      "iglu_adaptive_out": {
+        "name": "Adaptiv kurve output"
+      },
+      "iglu_indoor_dt": {
+        "name": "Indetemperatur delta"
+      },
+      "iglu_last_dt_water": {
+        "name": "Delta T forrige cyklus"
+      },
+      "iglu_control_on_t": {
+        "name": "Styretemperatur start"
+      },
+      "iglu_control_off_t": {
+        "name": "Styretemperatur stop"
+      },
+      "iglu_control_pv": {
+        "name": "Styretemperatur aktuel"
+      },
+      "iglu_tp_min_cycle_et": {
+        "name": "Min. cyklustimer forløbet"
+      },
+      "iglu_hours": {
+        "name": "Ur timer"
+      },
+      "iglu_minute": {
+        "name": "Ur minutter"
+      },
+      "iglu_second": {
+        "name": "Ur sekunder"
+      },
+      "iglu_wday": {
+        "name": "Ur ugedag",
+        "state": {
+          "monday": "Mandag",
+          "tuesday": "Tirsdag",
+          "wednesday": "Onsdag",
+          "thursday": "Torsdag",
+          "friday": "Fredag",
+          "saturday": "Lørdag",
+          "sunday": "Søndag"
+        }
+      },
+      "iglu_time_in_pump": {
+        "name": "Driftstimer cirkulationspumpe"
+      },
+      "iglu_time_compressor1": {
+        "name": "Driftstimer kompressor"
+      },
+      "iglu_time_heater": {
+        "name": "Driftstimer elpatron"
+      },
+      "iglu_time_operation": {
+        "name": "Driftstimer varmepumpe"
+      },
+      "iglu_energy_heating": {
+        "name": "Varme produceret rumvarme"
+      },
+      "iglu_electricity_heating": {
+        "name": "Elforbrug rumvarme"
+      },
+      "iglu_energy_hot_water": {
+        "name": "Varme produceret varmt vand"
+      },
+      "iglu_electricity_hot_water": {
+        "name": "Elforbrug varmt vand"
+      },
+      "iglu_energy_cooling": {
+        "name": "Kulde produceret"
+      },
+      "iglu_electricity_cooling": {
+        "name": "Elforbrug køling"
+      },
+      "iglu_electricity_heater": {
+        "name": "Elforbrug elpatron"
+      },
+      "iglu_pid_heater_out": {
+        "name": "Gulv PID output"
+      },
+      "iglu_power_compressor": {
+        "name": "Kompressor effekt"
+      },
+      "iglu_power_electricity": {
+        "name": "Eleffekt"
+      },
+      "iglu_power_heating": {
+        "name": "Varmeeffekt"
+      },
+      "iglu_power_heater": {
+        "name": "Elpatron effekt"
+      },
+      "iglu_cop": {
+        "name": "COP"
+      },
+      "iglu_slave_status": {
+        "name": "Slavestatus"
+      },
+      "iglu_adaptive_set_curve_2": {
+        "name": "Adaptiv korrektionskurve",
+        "state": {
+          "curve1": "Kurve 1",
+          "curve2": "Kurve 2"
+        }
+      },
+      "iglu_mode": {
+        "name": "Driftsform",
+        "state": {
+          "auto": "Auto",
+          "summer": "Sommer",
+          "winter": "Vinter"
+        }
+      },
+      "iglu_disinfection_day": {
+        "name": "Legionellasikring dag",
+        "state": {
+          "none": "Ingen",
+          "monday": "Mandag",
+          "tuesday": "Tirsdag",
+          "wednesday": "Onsdag",
+          "thursday": "Torsdag",
+          "friday": "Fredag",
+          "saturday": "Lørdag",
+          "sunday": "Søndag"
+        }
+      },
+      "iglu_disinfection_hour": {
+        "name": "Legionellasikring time"
+      },
+      "iglu_comfort_t": {
+        "name": "Komforttemperatur setpunkt"
+      },
+      "iglu_eco_t": {
+        "name": "ECO-temperatur setpunkt"
+      },
+      "iglu_hot_water_sp": {
+        "name": "Varmt vand setpunkt"
+      },
+      "iglu_indoor_sp": {
+        "name": "Indetemperatur setpunkt"
+      },
+      "iglu_summer_t_on": {
+        "name": "Sommertilstand ved udetemp."
+      },
+      "iglu_winter_t_on": {
+        "name": "Vintertilstand ved udetemp."
+      },
+      "iglu_active_cooling_sp": {
+        "name": "Aktiv køling setpunkt"
+      },
+      "iglu_cooling_on_t": {
+        "name": "Køling start temperatur"
+      },
+      "iglu_cooling_off_t": {
+        "name": "Køling stop temperatur"
+      },
+      "iglu_heat_type_mode": {
+        "name": "Varmekilde",
+        "state": {
+          "compressor_and_heating_elements": "Kompressor og elpatron",
+          "compressor_only": "Kun kompressor",
+          "heating_elements_only": "Kun elpatron"
+        }
+      },
+      "iglu_service_in_pump_sp": {
+        "name": "Indoor circuit pump service SP"
+      },
+      "iglu_service_mixing_valve_sp": {
+        "name": "Mixing valve service SP"
+      },
+      "iglu_curve_offset": {
+        "name": "Varmekurve forskydning"
+      },
+      "iglu_slave_mode": {
+        "name": "Slave mode"
+      },
+      "iglu_ton_not_enough_power_pv": {
+        "name": "Heat pump not enough power time value"
+      },
+      "iglu_heating_curve_m20": {
+        "name": "Varmekurve 1 ved -20 °C"
+      },
+      "iglu_heating_curve_m15": {
+        "name": "Varmekurve 1 ved -15 °C"
+      },
+      "iglu_heating_curve_m10": {
+        "name": "Varmekurve 1 ved -10 °C"
+      },
+      "iglu_heating_curve_m5": {
+        "name": "Varmekurve 1 ved -5 °C"
+      },
+      "iglu_heating_curve_0": {
+        "name": "Varmekurve 1 ved 0 °C"
+      },
+      "iglu_heating_curve_p5": {
+        "name": "Varmekurve 1 ved +5 °C"
+      },
+      "iglu_heating_curve_p10": {
+        "name": "Varmekurve 1 ved +10 °C"
+      },
+      "iglu_heating_curve_p15": {
+        "name": "Varmekurve 1 ved +15 °C"
+      },
+      "iglu_heating_curve_p20": {
+        "name": "Varmekurve 1 ved +20 °C"
+      },
+      "iglu_heating2_curve_m20": {
+        "name": "Varmekurve 2 ved -20 °C"
+      },
+      "iglu_heating2_curve_m15": {
+        "name": "Varmekurve 2 ved -15 °C"
+      },
+      "iglu_heating2_curve_m10": {
+        "name": "Varmekurve 2 ved -10 °C"
+      },
+      "iglu_heating2_curve_m5": {
+        "name": "Varmekurve 2 ved -5 °C"
+      },
+      "iglu_heating2_curve_0": {
+        "name": "Varmekurve 2 ved 0 °C"
+      },
+      "iglu_heating2_curve_p5": {
+        "name": "Varmekurve 2 ved +5 °C"
+      },
+      "iglu_heating2_curve_p10": {
+        "name": "Varmekurve 2 ved +10 °C"
+      },
+      "iglu_heating2_curve_p15": {
+        "name": "Varmekurve 2 ved +15 °C"
+      },
+      "iglu_heating2_curve_p20": {
+        "name": "Varmekurve 2 ved +20 °C"
+      },
+      "iglu_adaptive_curve_m20": {
+        "name": "Adaptiv kurve ved -20 °C"
+      },
+      "iglu_adaptive_curvem15": {
+        "name": "Adaptiv kurve ved -15 °C"
+      },
+      "iglu_adaptive_curvem10": {
+        "name": "Adaptiv kurve ved -10 °C"
+      },
+      "iglu_adaptive_curvem5": {
+        "name": "Adaptiv kurve ved -5 °C"
+      },
+      "iglu_adaptive_curve_0": {
+        "name": "Adaptiv kurve ved 0 °C"
+      },
+      "iglu_adaptive_curve_p5": {
+        "name": "Adaptiv kurve ved +5 °C"
+      },
+      "iglu_adaptive_curve_p10": {
+        "name": "Adaptiv kurve ved +10 °C"
+      },
+      "iglu_adaptive_curve_p15": {
+        "name": "Adaptiv kurve ved +15 °C"
+      },
+      "iglu_adaptive_curve_p20": {
+        "name": "Adaptiv kurve ved +20 °C"
+      },
+      "iglu_service_cooling_mixing_valve_sp": {
+        "name": "Cooling mixing valve service SP"
+      },
+      "iglu_external_heater_power": {
+        "name": "Ekstern varmekilde effekt"
+      },
+      "iglu_min_pump_speed_winter": {
+        "name": "Min. pumpehastighed vinter"
+      },
+      "iglu_max_boiler_t": {
+        "name": "Varmtvandsbeholder maks."
+      },
+      "iglu_heater_power_used": {
+        "name": "Elpatron effekt brugt",
+        "state": {
+          "0kw": "0kw",
+          "3kw": "3kw",
+          "6kw": "6kw",
+          "9kw": "9kw"
+        }
+      },
+      "iglu_max_water_t": {
+        "name": "Fremløb maks."
+      },
+      "iglu_heating_type": {
+        "name": "Varmeanlæg",
+        "state": {
+          "floor": "Gulvvarme",
+          "radiator": "Radiator",
+          "mix": "Blandet"
+        }
+      },
+      "iglu_heater_power_max": {
+        "name": "Elpatron effekt maks.",
+        "state": {
+          "0kw": "0kw",
+          "3kw": "3kw",
+          "6kw": "6kw",
+          "9kw": "9kw"
+        }
+      },
+      "iglu_heating_power_aw": {
+        "name": "Nominel effekt",
+        "state": {
+          "4kw": "4kw",
+          "5kw": "5kw",
+          "6kw": "6kw",
+          "8kw": "8kw",
+          "9kw": "9kw",
+          "12kw": "12kw",
+          "14kw": "14kw",
+          "16kw": "16kw"
+        }
+      },
+      "iglu_fc_hist": {
+        "name": "Compressor inverter control SP histerysis"
+      },
+      "iglu_indoor_t_hist": {
+        "name": "Indetemperatur hysterese"
+      },
+      "iglu_in_circuit_dt_lim": {
+        "name": "Indoor circuit delta temperature high limit"
+      },
+      "iglu_pid_indoor_deadband": {
+        "name": "Indoor temperature PID deadband"
+      },
+      "iglu_hot_water_hist": {
+        "name": "Varmt vand hysterese"
+      },
+      "iglu_status": {
+        "name": "Driftsstatus",
+        "state": {
+          "alarm": "Alarm",
+          "defrost": "Afrimning",
+          "hot_water": "Varmt vand",
+          "heating": "Opvarmning",
+          "cooling": "Køling",
+          "electric_heater": "Elpatron",
+          "standby": "Standby",
+          "off": "Slukket"
+        }
+      },
+      "iglu_active_alarms": {
+        "name": "Aktive alarmer"
+      },
+      "iglu_active_warnings": {
+        "name": "Aktive advarsler"
+      },
+      "iglu_delta_t": {
+        "name": "Delta T fremløb/retur"
+      },
+      "iglu_heat_produced_total": {
+        "name": "Varme produceret i alt"
+      },
+      "iglu_electricity_total": {
+        "name": "Elforbrug i alt"
+      },
+      "iglu_scop_lifetime": {
+        "name": "SCOP siden start"
+      }
+    },
+    "switch": {
+      "iglu_on": {
+        "name": "Varmepumpe tændt"
+      },
+      "iglu_comfort": {
+        "name": "Komforttilstand"
+      },
+      "iglu_eco": {
+        "name": "ECO-tilstand"
+      },
+      "iglu_hot_water_en": {
+        "name": "Varmt vand aktiveret"
+      },
+      "iglu_outdoor_unit_silent_mode_en": {
+        "name": "Udedel lydsvag tilstand"
+      }
+    },
+    "select": {
+      "iglu_mode": {
+        "name": "Driftsform",
+        "state": {
+          "auto": "Auto",
+          "summer": "Sommer",
+          "winter": "Vinter"
+        }
+      },
+      "iglu_disinfection_day": {
+        "name": "Legionellasikring dag",
+        "state": {
+          "none": "Ingen",
+          "monday": "Mandag",
+          "tuesday": "Tirsdag",
+          "wednesday": "Onsdag",
+          "thursday": "Torsdag",
+          "friday": "Fredag",
+          "saturday": "Lørdag",
+          "sunday": "Søndag"
+        }
+      },
+      "iglu_heat_type_mode": {
+        "name": "Varmekilde",
+        "state": {
+          "compressor_and_heating_elements": "Kompressor og elpatron",
+          "compressor_only": "Kun kompressor",
+          "heating_elements_only": "Kun elpatron"
+        }
+      }
+    },
+    "number": {
+      "iglu_disinfection_hour": {
+        "name": "Legionellasikring time"
+      },
+      "iglu_comfort_t": {
+        "name": "Komforttemperatur setpunkt"
+      },
+      "iglu_eco_t": {
+        "name": "ECO-temperatur setpunkt"
+      },
+      "iglu_hot_water_sp": {
+        "name": "Varmt vand setpunkt"
+      },
+      "iglu_indoor_sp": {
+        "name": "Indetemperatur setpunkt"
+      },
+      "iglu_summer_t_on": {
+        "name": "Sommertilstand ved udetemp."
+      },
+      "iglu_winter_t_on": {
+        "name": "Vintertilstand ved udetemp."
+      },
+      "iglu_curve_offset": {
+        "name": "Varmekurve forskydning"
+      },
+      "iglu_min_pump_speed_winter": {
+        "name": "Min. pumpehastighed vinter"
+      },
+      "iglu_max_boiler_t": {
+        "name": "Varmtvandsbeholder maks."
+      },
+      "iglu_max_water_t": {
+        "name": "Fremløb maks."
+      },
+      "iglu_indoor_t_hist": {
+        "name": "Indetemperatur hysterese"
+      },
+      "iglu_hot_water_hist": {
+        "name": "Varmt vand hysterese"
+      }
+    },
+    "lock": {
+      "iglu_control": {
+        "name": "Adgang til styring"
+      }
+    }
+  }
+}

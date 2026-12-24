@@ -1,0 +1,80 @@
+read_registers:
+  fields:
+    address:
+      required: true
+      example: 23
+      selector:
+        number:
+          min: 0
+          max: 65535
+          mode: box
+    count:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 100
+          mode: box
+    documented_address:
+      default: true
+      selector:
+        boolean:
+    bit_register:
+      default: false
+      selector:
+        boolean:
+write_setting:
+  fields:
+    setting:
+      required: true
+      example: iglu_hot_water_sp
+      selector:
+        text:
+    value:
+      required: true
+      example: 52
+      selector:
+        number:
+          min: -10
+          max: 65
+          step: 0.1
+          mode: box
+set_heating_curve:
+  fields:
+    values:
+      required: true
+      example: "[37, 36, 35, 33, 32, 31, 29, 24, 22]"
+      selector:
+        object:
+acknowledge_alarms:
+  fields:
+    key:
+      required: false
+      example: iglu_external_trip
+      selector:
+        text:
+
+simulate_alarm:
+  fields:
+    key:
+      required: true
+      example: iglu_external_trip
+      selector:
+        text:
+    active:
+      default: true
+      selector:
+        boolean:
+    minutes:
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 120
+          mode: box
+    notify:
+      default: false
+      selector:
+        boolean:
+
+delete_test_alarms:

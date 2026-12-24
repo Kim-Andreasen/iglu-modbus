@@ -1,0 +1,22 @@
+{
+  "domain": "iglu_modbus",
+  "name": "IGLU Modbus",
+  "codeowners": [
+    "@Kim-Andreasen"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http",
+    "frontend",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/Kim-Andreasen/iglu-modbus",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/Kim-Andreasen/iglu-modbus/issues",
+  "loggers": [
+    "custom_components.iglu_modbus"
+  ],
+  "requirements": [],
+  "version": "0.8.0"
+}

@@ -1,0 +1,1101 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "IGLU Modbus",
+        "description": "Modbus TCP connection to the heat pump's Tinker Board. The Modbus server must be enabled in the IGLU web UI (Modbus server → TCP, Enable server). Only one Modbus client at a time.",
+        "data": {
+          "host": "IP address",
+          "port": "Port",
+          "unit_id": "Modbus ID (unit)",
+          "language": "Language of the dashboard card"
+        },
+        "data_description": {
+          "host": "The pump's IP address on your network.",
+          "port": "The Modbus TCP port set in the pump's web UI. IGLU's default is 11502.",
+          "unit_id": "The Modbus ID (also called unit or slave id) set in the pump's web UI under Modbus server. IGLU's default is 3. It must match exactly, otherwise the pump does not answer.",
+          "language": "Automatic follows the language of the Home Assistant user. Choose a language to always use it in the card, also on tablets. Entity names in Home Assistant itself follow the Home Assistant language."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect or read the software version.",
+      "unknown": "Unexpected error.",
+      "old_integration_active": "The old IGLU integration (iglu_heatpump) is still loaded. Disable or remove it first - the pump allows only one Modbus client."
+    },
+    "abort": {
+      "already_configured": "This heat pump is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Settings",
+        "data": {
+          "fast_interval": "Fast interval in seconds (temperatures, power, status)",
+          "address_offset": "Address offset (documented address + offset = Modbus address)",
+          "word_order": "Word order for 32-bit counters",
+          "bit_address_offset": "Address offset for bit registers (alarms/status)",
+          "control_code": "Control code (digits only, empty = no code)",
+          "auto_lock_minutes": "Auto-lock after (minutes, 0 = never)",
+          "language": "Language of the dashboard card",
+          "notify_ha": "Notification in Home Assistant for alarms and warnings",
+          "notify_warnings": "Also notify for warnings"
+        },
+        "data_description": {
+          "fast_interval": "How often temperatures, power and status are read. 60 s is enough for most setups; lower values load the pump more.",
+          "address_offset": "Normally -1: the manufacturer's document counts from 1, the Modbus protocol from 0. Only change if values look wrong.",
+          "word_order": "Order of the two 16-bit words in 32-bit counters. Leave on automatic unless counters look wrong.",
+          "bit_address_offset": "Same as the address offset, but for the alarm/status bit registers.",
+          "control_code": "Optional digits-only code needed to unlock writing to the pump. Stored in plain text in the Home Assistant configuration.",
+          "auto_lock_minutes": "Locks the controls again after this many minutes. 0 = never.",
+          "language": "Automatic follows the language of the Home Assistant user. Choose a language to always use it in the card, also on tablets. Entity names in Home Assistant itself follow the Home Assistant language.",
+          "notify_ha": "One message per alarm until it is checked. Alarms repeat every 12 hours while active and unchecked; warnings only once. Check removes the message.",
+          "notify_warnings": "Warnings are sent once with normal priority."
+        }
+      }
+    },
+    "error": {
+      "code_digits": "The code may only contain digits."
+    }
+  },
+  "selector": {
+    "word_order": {
+      "options": {
+        "auto": "Automatic",
+        "hi_lo": "High word first",
+        "lo_hi": "Low word first"
+      }
+    },
+    "language": {
+      "options": {
+        "auto": "Automatic (follow Home Assistant)",
+        "en": "English",
+        "da": "Dansk"
+      }
+    }
+  },
+  "services": {
+    "read_registers": {
+      "name": "Read registers",
+      "description": "Read raw registers from the heat pump (debugging).",
+      "fields": {
+        "address": {
+          "name": "Address",
+          "description": "Start address"
+        },
+        "count": {
+          "name": "Count",
+          "description": "Number of registers"
+        },
+        "documented_address": {
+          "name": "Documented address",
+          "description": "On: address from the IGLU sheet (offset is added). Off: raw Modbus address."
+        },
+        "bit_register": {
+          "name": "Bit register",
+          "description": "Use the bit-register offset."
+        }
+      }
+    },
+    "write_setting": {
+      "name": "Write setting",
+      "description": "Writes one setpoint to the heat pump (writing must be enabled).",
+      "fields": {
+        "setting": {
+          "name": "Setting",
+          "description": "Entity key"
+        },
+        "value": {
+          "name": "Value",
+          "description": ""
+        }
+      }
+    },
+    "set_heating_curve": {
+      "name": "Set heating curve 1",
+      "description": "Writes all 9 points (-20 to +20 °C) of heating curve 1.",
+      "fields": {
+        "values": {
+          "name": "Values",
+          "description": "9 values, -20 to +20"
+        }
+      }
+    },
+    "acknowledge_alarms": {
+      "name": "Check alarms",
+      "description": "Mark alarm log entries as checked in Home Assistant (nothing is written to the heat pump). Without a key all entries are marked.",
+      "fields": {
+        "key": {
+          "name": "Alarm key",
+          "description": "Register key of one alarm, e.g. iglu_external_trip. Leave empty to check all."
+        }
+      }
+    },
+    "simulate_alarm": {
+      "name": "Simulate alarm",
+      "description": "Test alarm for the alarm log and the dashboard. The value is only changed inside Home Assistant; nothing is read from or written to the heat pump. It clears itself after the chosen minutes.",
+      "fields": {
+        "key": {
+          "name": "Alarm key",
+          "description": "Register key of the alarm or warning, e.g. iglu_external_trip."
+        },
+        "active": {
+          "name": "Active",
+          "description": "On = start the test alarm, off = end it now."
+        },
+        "minutes": {
+          "name": "Clears after (minutes)",
+          "description": "The test alarm ends by itself after this time."
+        },
+        "notify": {
+          "name": "Send message",
+          "description": "Send a real message for this test alarm (normally test alarms are silent)."
+        }
+      }
+    },
+    "delete_test_alarms": {
+      "name": "Delete test alarms",
+      "description": "Stops all test alarms and deletes only the test entries from the alarm log. Real alarms are kept. Nothing is read from or written to the pump."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "iglu_external_trip": {
+        "name": "External trip"
+      },
+      "iglu_in_pump_blocked": {
+        "name": "Circulation pump blocked"
+      },
+      "iglu_in_pump_electrical_error": {
+        "name": "Circulation pump electrical error"
+      },
+      "iglu_no_water_flow": {
+        "name": "No water flow"
+      },
+      "iglu_water_out_t_low": {
+        "name": "Flow temperature low"
+      },
+      "iglu_water_flow_disruption": {
+        "name": "Water flow disrupted"
+      },
+      "iglu_parameter_error": {
+        "name": "Configuration error"
+      },
+      "iglu_outdoor_unit_error": {
+        "name": "Outdoor unit error"
+      },
+      "iglu_outdoor_unit_comm_kit_error": {
+        "name": "Outdoor unit comm kit error"
+      },
+      "iglu_outdoor_unit_comm_error": {
+        "name": "Outdoor unit communication error"
+      },
+      "iglu_hot_water_prep_long": {
+        "name": "Hot water preparation takes too long"
+      },
+      "iglu_in_pump_t_high": {
+        "name": "Circulation pump temperature high"
+      },
+      "iglu_in_pump_run_error": {
+        "name": "Circulation pump run error"
+      },
+      "iglu_heater_cb_trip": {
+        "name": "Heater breaker tripped"
+      },
+      "iglu_disinfection_fail": {
+        "name": "Disinfection failed"
+      },
+      "iglu_in_circuit_dt_high": {
+        "name": "Heating circuit delta T high"
+      },
+      "iglu_freeze_warning": {
+        "name": "Freeze warning"
+      },
+      "iglu_water_out_t_high": {
+        "name": "Flow temperature high"
+      },
+      "iglu_water_out_t_too_high": {
+        "name": "Flow temperature too high"
+      },
+      "iglu_buffer_t_error": {
+        "name": "Buffer tank sensor error"
+      },
+      "iglu_boiler_t_error": {
+        "name": "Hot water tank sensor error"
+      },
+      "iglu_indoor_t_error": {
+        "name": "Indoor temperature sensor error"
+      },
+      "iglu_in_pump_pwm_error": {
+        "name": "Circulation pump PWM error"
+      },
+      "iglu_slave_master_comm_error": {
+        "name": "Slave/master communication error"
+      },
+      "iglu_floor_t_error": {
+        "name": "Floor sensor error"
+      },
+      "iglu_cooling_t_error": {
+        "name": "Cooling sensor error"
+      },
+      "iglu_alarm": {
+        "name": "Alarm"
+      },
+      "iglu_warning": {
+        "name": "Warning"
+      },
+      "iglu_ready_ok": {
+        "name": "Ready"
+      },
+      "iglu_winter": {
+        "name": "Winter mode"
+      },
+      "iglu_heating_rq": {
+        "name": "Heating demand"
+      },
+      "iglu_hot_water_rq": {
+        "name": "Hot water demand"
+      },
+      "iglu_cooling_rq": {
+        "name": "Passive cooling demand"
+      },
+      "iglu_active_cooling_rq": {
+        "name": "Active cooling demand"
+      },
+      "iglu_disinfection_on": {
+        "name": "Disinfection active"
+      },
+      "iglu_defrost": {
+        "name": "Defrost"
+      },
+      "iglu_heater_rq": {
+        "name": "Heater demand"
+      },
+      "iglu_emg_heating_on": {
+        "name": "Emergency heating (heater)"
+      },
+      "iglu_not_enough_power": {
+        "name": "Not enough power"
+      },
+      "iglu_four_way_valve_on": {
+        "name": "Four-way valve"
+      },
+      "iglu_flow_switch_detected": {
+        "name": "Flow switch detected"
+      },
+      "iglu_external_start_on": {
+        "name": "External start"
+      },
+      "iglu_low_t_start": {
+        "name": "Low temperature start"
+      },
+      "iglu_compressor_on": {
+        "name": "Compressor"
+      },
+      "iglu_cooling_en": {
+        "name": "Passive cooling enabled"
+      },
+      "iglu_comm_kit_on": {
+        "name": "Communication kit"
+      },
+      "iglu_heating_mode_on": {
+        "name": "Heating mode"
+      },
+      "iglu_hot_water_mode_on": {
+        "name": "Hot water mode"
+      },
+      "iglu_cooling_mode_on": {
+        "name": "Cooling mode"
+      },
+      "iglu_outdoor_unit_test_mode": {
+        "name": "Outdoor unit test mode"
+      },
+      "iglu_thermal_on": {
+        "name": "Thermal operation"
+      },
+      "iglu_compressor_deactivated_due_to_safety": {
+        "name": "Compressor safety stop"
+      },
+      "iglu_in_pump_start": {
+        "name": "Circulation pump"
+      },
+      "iglu_hot_water_valve_start": {
+        "name": "Hot water valve"
+      },
+      "iglu_heater_3kw_start": {
+        "name": "Heater 3 kW"
+      },
+      "iglu_heater_6kw_start": {
+        "name": "Heater 6 kW"
+      },
+      "iglu_buffer_pump_start": {
+        "name": "Buffer tank pump"
+      },
+      "iglu_cooling_gear_start": {
+        "name": "Passive cooling"
+      },
+      "iglu_fan_start": {
+        "name": "Outdoor fan"
+      },
+      "iglu_slave_master_communication_error_01": {
+        "name": "Slave/master communication error 1"
+      },
+      "iglu_slave_master_communication_error_02": {
+        "name": "Slave/master communication error 2"
+      },
+      "iglu_slave_master_communication_error_03": {
+        "name": "Slave/master communication error 3"
+      },
+      "iglu_slave_master_communication_error_04": {
+        "name": "Slave/master communication error 4"
+      },
+      "iglu_slave_master_communication_error_05": {
+        "name": "Slave/master communication error 5"
+      },
+      "iglu_slave_master_communication_error_06": {
+        "name": "Slave/master communication error 6"
+      },
+      "iglu_slave_master_communication_error_07": {
+        "name": "Slave/master communication error 7"
+      },
+      "iglu_slave_master_communication_error_08": {
+        "name": "Slave/master communication error 8"
+      },
+      "iglu_slave_master_communication_error_09": {
+        "name": "Slave/master communication error 9"
+      },
+      "iglu_slave_master_communication_error_10": {
+        "name": "Slave/master communication error 10"
+      },
+      "iglu_slave_master_communication_error_11": {
+        "name": "Slave/master communication error 11"
+      },
+      "iglu_slave_master_communication_error_12": {
+        "name": "Slave/master communication error 12"
+      },
+      "iglu_slave_master_communication_error_13": {
+        "name": "Slave/master communication error 13"
+      },
+      "iglu_slave_master_communication_error_14": {
+        "name": "Slave/master communication error 14"
+      },
+      "iglu_slave_master_communication_error_15": {
+        "name": "Slave/master communication error 15"
+      },
+      "iglu_slave_master_communication_error_16": {
+        "name": "Slave/master communication error 16"
+      },
+      "iglu_on": {
+        "name": "Heat pump on"
+      },
+      "iglu_comfort": {
+        "name": "Comfort mode"
+      },
+      "iglu_eco": {
+        "name": "Away mode"
+      },
+      "iglu_hot_water_en": {
+        "name": "Hot water enabled"
+      },
+      "iglu_external_start_en": {
+        "name": "External start enabled"
+      },
+      "iglu_active_cooling_en": {
+        "name": "Active cooling enabled"
+      },
+      "iglu_outdoor_unit_silent_mode_en": {
+        "name": "Outdoor unit silent mode"
+      },
+      "iglu_reset_alm": {
+        "name": "Reset alarms"
+      },
+      "iglu_reset_counters": {
+        "name": "Heat pump reset counters"
+      },
+      "iglu_buffer_tank": {
+        "name": "Buffer tank exists"
+      },
+      "iglu_no_indoor_t": {
+        "name": "Indoor temperature not used"
+      },
+      "iglu_indoor_t_hw": {
+        "name": "Indoor temperature hardwired"
+      },
+      "iglu_adaptive_curve_en": {
+        "name": "Adaptive curve enable"
+      },
+      "iglu_external_trip_en": {
+        "name": "External trip enable"
+      },
+      "iglu_has_mixing_valve": {
+        "name": "Mixing valve exists"
+      },
+      "iglu_has_cooling_mixing": {
+        "name": "Cooling mixing valve exists"
+      },
+      "iglu_service_mode": {
+        "name": "Service mode ON"
+      },
+      "iglu_service_in_pump_start": {
+        "name": "Indoor circuit pump service start"
+      },
+      "iglu_service_hot_water_valve_start": {
+        "name": "Boiler valve service start"
+      },
+      "iglu_service_cooling_gear_start": {
+        "name": "Cooling gear service start"
+      },
+      "iglu_service_heater_3kw_start": {
+        "name": "Electric heater 3kw service start"
+      },
+      "iglu_service_heater_6kw_start": {
+        "name": "Electric heater 6kw service start"
+      },
+      "iglu_service_buffer_pump_start": {
+        "name": "Buffer tank pump service start"
+      },
+      "iglu_boiler": {
+        "name": "Boiler exists"
+      },
+      "iglu_active_cooling": {
+        "name": "Active cooling exists"
+      },
+      "iglu_slave_with_passive_cooling": {
+        "name": "Passive cooling exists"
+      }
+    },
+    "sensor": {
+      "iglu_mono_unit_refrigerent": {
+        "name": "Refrigerant",
+        "state": {
+          "r410a": "R410A",
+          "r290": "R290"
+        }
+      },
+      "iglu_sw_version": {
+        "name": "Software version"
+      },
+      "iglu_extension_type": {
+        "name": "Expansion board",
+        "state": {
+          "ww_danfoss_061v_08m": "WW Danfoss 061V+08M",
+          "ww_danfoss_08m_08m": "WW Danfoss 08M+08M",
+          "ww_danfoss_061v_06d": "WW Danfoss 061V+06D",
+          "ww_danfoss_152v": "WW Danfoss 152V",
+          "ww_danfoss_15b": "WW Danfoss 15B",
+          "ww_danfoss_20b": "WW Danfoss 20B",
+          "ww_danfoss_20b_secmono": "WW Danfoss 20B+SecMono",
+          "ww_siemens_pol468_85": "WW Siemens POL468.85",
+          "aw_danfoss_08m": "AW Danfoss 08M",
+          "mc_danfoss_061v_master": "MC Danfoss 061V Master",
+          "mc_danfoss_08m_master": "MC Danfoss 08M Master",
+          "ww_carel": "WW Carel",
+          "aw_split_carel": "AW Split Carel",
+          "aw_mono_carel": "AW Mono Carel",
+          "mc_carel": "MC Carel"
+        }
+      },
+      "iglu_outdoor_unit_comm_kit_error_code": {
+        "name": "Comm kit error code"
+      },
+      "iglu_outdoor_hour_avg": {
+        "name": "Outdoor temperature hourly average"
+      },
+      "iglu_outdoor_min_avg": {
+        "name": "Outdoor temperature minute average"
+      },
+      "iglu_system_type": {
+        "name": "System type",
+        "state": {
+          "water_water": "Water-Water",
+          "air_water_split": "Air-water split",
+          "air_water_mono": "Air-water mono",
+          "air_water_split_ht": "Air-water split HT"
+        }
+      },
+      "iglu_controll_mode": {
+        "name": "Control mode",
+        "state": {
+          "water_out": "Water Out",
+          "water_in": "Water In",
+          "buffer": "Buffer"
+        }
+      },
+      "iglu_liquid_line_t": {
+        "name": "Liquid line temperature"
+      },
+      "iglu_outdoor_unit_error_code": {
+        "name": "Outdoor unit error code",
+        "state": {
+          "no_error": "No error",
+          "comm_errort": "Comm ErrorT",
+          "adress_duplicate": "Adress duplicate",
+          "indoor_adress_incomplete": "Indoor adress incomplete",
+          "modbus_comm_error": "Modbus comm error",
+          "eeprom_error": "EEPROM error",
+          "emergency_error": "Emergency error",
+          "commkit_outdoor_unit_com_matching_errror": "Commkit-Outdoor Unit com  (matching) errror",
+          "commkit_outdoor_unit_com_errror": "Commkit-Outdoor Unit com errror",
+          "inverter_comm_error": "Inverter comm error",
+          "outdoor_unit_t_error": "Outdoor unit T error",
+          "condenser_t_error": "Condenser T error",
+          "dischange_t_error": "Dischange T error",
+          "olp_sensor_error": "OLP sensor error",
+          "compressor_freezing": "Compressor freezing",
+          "compressor_overload": "Compressor overload",
+          "high_pressure": "High Pressure",
+          "discharge_overheated": "Discharge overheated",
+          "power_source_error": "Power source error",
+          "heating_operation_blocked": "Heating operation blocked",
+          "cooling_operation_blocked": "Cooling operation blocked",
+          "fan1_error": "Fan1 error",
+          "compressor_startup_error": "Compressor startup error",
+          "pfc_over_current_error": "PFC over current error",
+          "olp_is_overheated": "OLP is overheated",
+          "ipm_overcurrent": "IPM overcurrent",
+          "compressor_v_limit_error": "Compressor V limit error",
+          "dc_link_over_under_voltage": "DC link over-under voltage",
+          "compressor_rotation_error": "Compressor rotation error",
+          "compressor_current_sensor_error": "Compressor current sensor error",
+          "dc_link_voltage_error": "DC link voltage error",
+          "outdoor_eeprom_error": "Outdoor EEPROM error",
+          "ipm_or_pfcm_t_error": "IPM or PFCM T error",
+          "fan_2_error": "Fan 2 error",
+          "hw_dc_link_over_voltage": "HW DC link over voltage",
+          "pfc_overload": "PFC overload",
+          "input_current_sensor_error": "Input current sensor error",
+          "ac_input_voltage_sensor_error": "AC input Voltage sensor error",
+          "ipm_overheated": "IPM overheated",
+          "gas_leak_error": "Gas leak error",
+          "inverter_eeprom_error": "Inverter EEprom error",
+          "water_in_t_sensor_error": "Water In T sensor error",
+          "water_out_t_sensor_error": "Water Out T sensor error",
+          "refrigenerant_gas_inlet_t_sensor_error": "Refrigenerant gas inlet T sensor error",
+          "flow_switch_open_error": "Flow switch open error"
+        }
+      },
+      "iglu_refrigenerant_compressor_t": {
+        "name": "Compressor discharge temperature"
+      },
+      "iglu_refrigenerant_evaporator_t": {
+        "name": "Evaporator temperature"
+      },
+      "iglu_top_shell_t": {
+        "name": "Compressor top shell temperature"
+      },
+      "iglu_outdoor_t": {
+        "name": "Outdoor temperature"
+      },
+      "iglu_water_out_t": {
+        "name": "Flow temperature"
+      },
+      "iglu_water_in_t": {
+        "name": "Return temperature"
+      },
+      "iglu_boiler_t": {
+        "name": "Hot water temperature"
+      },
+      "iglu_buffer_t": {
+        "name": "Buffer tank temperature"
+      },
+      "iglu_indoor_t": {
+        "name": "Indoor temperature"
+      },
+      "iglu_fan1_speed": {
+        "name": "Fan 1 speed"
+      },
+      "iglu_cooling_t": {
+        "name": "Cooling temperature"
+      },
+      "iglu_cooling_mixing_valve_sp": {
+        "name": "Cooling mixing valve"
+      },
+      "iglu_eev_pv": {
+        "name": "Expansion valve position"
+      },
+      "iglu_floor_t": {
+        "name": "Floor temperature"
+      },
+      "iglu_in_pump_sp": {
+        "name": "Circulation pump speed"
+      },
+      "iglu_compressor_sp": {
+        "name": "Compressor modulation"
+      },
+      "iglu_target_water_t": {
+        "name": "Target flow temperature"
+      },
+      "iglu_current": {
+        "name": "Compressor current"
+      },
+      "iglu_mixing_valve_sp": {
+        "name": "Mixing valve"
+      },
+      "iglu_fan2_speed": {
+        "name": "Fan 2 speed"
+      },
+      "iglu_floor_curve_sp": {
+        "name": "Floor PID setpoint"
+      },
+      "iglu_curve_sp": {
+        "name": "Heating curve setpoint"
+      },
+      "iglu_pid_indoor_out": {
+        "name": "Indoor temperature PID output"
+      },
+      "iglu_adaptive_out": {
+        "name": "Adaptive curve output"
+      },
+      "iglu_indoor_dt": {
+        "name": "Indoor temperature delta"
+      },
+      "iglu_last_dt_water": {
+        "name": "Delta T previous cycle"
+      },
+      "iglu_control_on_t": {
+        "name": "Control temperature start"
+      },
+      "iglu_control_off_t": {
+        "name": "Control temperature stop"
+      },
+      "iglu_control_pv": {
+        "name": "Control temperature actual"
+      },
+      "iglu_tp_min_cycle_et": {
+        "name": "Minimum cycle time elapsed"
+      },
+      "iglu_hours": {
+        "name": "Clock hours"
+      },
+      "iglu_minute": {
+        "name": "Clock minutes"
+      },
+      "iglu_second": {
+        "name": "Clock seconds"
+      },
+      "iglu_wday": {
+        "name": "Clock weekday",
+        "state": {
+          "monday": "Monday",
+          "tuesday": "Tuesday",
+          "wednesday": "Wednesday",
+          "thursday": "Thursday",
+          "friday": "Friday",
+          "saturday": "Saturday",
+          "sunday": "Sunday"
+        }
+      },
+      "iglu_time_in_pump": {
+        "name": "Circulation pump running hours"
+      },
+      "iglu_time_compressor1": {
+        "name": "Compressor running hours"
+      },
+      "iglu_time_heater": {
+        "name": "Heater running hours"
+      },
+      "iglu_time_operation": {
+        "name": "Heat pump operating hours"
+      },
+      "iglu_energy_heating": {
+        "name": "Heat produced, heating"
+      },
+      "iglu_electricity_heating": {
+        "name": "Electricity used, heating"
+      },
+      "iglu_energy_hot_water": {
+        "name": "Heat produced, hot water"
+      },
+      "iglu_electricity_hot_water": {
+        "name": "Electricity used, hot water"
+      },
+      "iglu_energy_cooling": {
+        "name": "Cooling produced"
+      },
+      "iglu_electricity_cooling": {
+        "name": "Electricity used, cooling"
+      },
+      "iglu_electricity_heater": {
+        "name": "Electricity used, heater"
+      },
+      "iglu_pid_heater_out": {
+        "name": "Floor PID output"
+      },
+      "iglu_power_compressor": {
+        "name": "Compressor power"
+      },
+      "iglu_power_electricity": {
+        "name": "Electric power"
+      },
+      "iglu_power_heating": {
+        "name": "Heat output"
+      },
+      "iglu_power_heater": {
+        "name": "Heater power"
+      },
+      "iglu_cop": {
+        "name": "COP"
+      },
+      "iglu_slave_status": {
+        "name": "Slave status"
+      },
+      "iglu_adaptive_set_curve_2": {
+        "name": "Adaptive correction curve",
+        "state": {
+          "curve1": "Curve1",
+          "curve2": "Curve2"
+        }
+      },
+      "iglu_mode": {
+        "name": "Operating mode",
+        "state": {
+          "auto": "Auto",
+          "summer": "Summer",
+          "winter": "Winter"
+        }
+      },
+      "iglu_disinfection_day": {
+        "name": "Disinfection day",
+        "state": {
+          "none": "None",
+          "monday": "Monday",
+          "tuesday": "Tuesday",
+          "wednesday": "Wednesday",
+          "thursday": "Thursday",
+          "friday": "Friday",
+          "saturday": "Saturday",
+          "sunday": "Sunday"
+        }
+      },
+      "iglu_disinfection_hour": {
+        "name": "Disinfection hour"
+      },
+      "iglu_comfort_t": {
+        "name": "Comfort temperature setpoint"
+      },
+      "iglu_eco_t": {
+        "name": "Away flow setpoint"
+      },
+      "iglu_hot_water_sp": {
+        "name": "Hot water setpoint"
+      },
+      "iglu_indoor_sp": {
+        "name": "Indoor temperature setpoint"
+      },
+      "iglu_summer_t_on": {
+        "name": "Summer mode at outdoor temperature"
+      },
+      "iglu_winter_t_on": {
+        "name": "Winter mode at outdoor temperature"
+      },
+      "iglu_active_cooling_sp": {
+        "name": "Active cooling setpoint"
+      },
+      "iglu_cooling_on_t": {
+        "name": "Cooling start temperature"
+      },
+      "iglu_cooling_off_t": {
+        "name": "Cooling stop temperature"
+      },
+      "iglu_heat_type_mode": {
+        "name": "Heat source",
+        "state": {
+          "compressor_and_heating_elements": "Compressor and heating elements",
+          "compressor_only": "Compressor only",
+          "heating_elements_only": "Heating elements only"
+        }
+      },
+      "iglu_service_in_pump_sp": {
+        "name": "Indoor circuit pump service SP"
+      },
+      "iglu_service_mixing_valve_sp": {
+        "name": "Mixing valve service SP"
+      },
+      "iglu_curve_offset": {
+        "name": "Heating curve offset"
+      },
+      "iglu_slave_mode": {
+        "name": "Slave mode"
+      },
+      "iglu_ton_not_enough_power_pv": {
+        "name": "Heat pump not enough power time value"
+      },
+      "iglu_heating_curve_m20": {
+        "name": "Heating curve 1 at -20 °C"
+      },
+      "iglu_heating_curve_m15": {
+        "name": "Heating curve 1 at -15 °C"
+      },
+      "iglu_heating_curve_m10": {
+        "name": "Heating curve 1 at -10 °C"
+      },
+      "iglu_heating_curve_m5": {
+        "name": "Heating curve 1 at -5 °C"
+      },
+      "iglu_heating_curve_0": {
+        "name": "Heating curve 1 at 0 °C"
+      },
+      "iglu_heating_curve_p5": {
+        "name": "Heating curve 1 at +5 °C"
+      },
+      "iglu_heating_curve_p10": {
+        "name": "Heating curve 1 at +10 °C"
+      },
+      "iglu_heating_curve_p15": {
+        "name": "Heating curve 1 at +15 °C"
+      },
+      "iglu_heating_curve_p20": {
+        "name": "Heating curve 1 at +20 °C"
+      },
+      "iglu_heating2_curve_m20": {
+        "name": "Heating curve 2 at -20 °C"
+      },
+      "iglu_heating2_curve_m15": {
+        "name": "Heating curve 2 at -15 °C"
+      },
+      "iglu_heating2_curve_m10": {
+        "name": "Heating curve 2 at -10 °C"
+      },
+      "iglu_heating2_curve_m5": {
+        "name": "Heating curve 2 at -5 °C"
+      },
+      "iglu_heating2_curve_0": {
+        "name": "Heating curve 2 at 0 °C"
+      },
+      "iglu_heating2_curve_p5": {
+        "name": "Heating curve 2 at +5 °C"
+      },
+      "iglu_heating2_curve_p10": {
+        "name": "Heating curve 2 at +10 °C"
+      },
+      "iglu_heating2_curve_p15": {
+        "name": "Heating curve 2 at +15 °C"
+      },
+      "iglu_heating2_curve_p20": {
+        "name": "Heating curve 2 at +20 °C"
+      },
+      "iglu_adaptive_curve_m20": {
+        "name": "Adaptive curve at -20 °C"
+      },
+      "iglu_adaptive_curvem15": {
+        "name": "Adaptive curve at -15 °C"
+      },
+      "iglu_adaptive_curvem10": {
+        "name": "Adaptive curve at -10 °C"
+      },
+      "iglu_adaptive_curvem5": {
+        "name": "Adaptive curve at -5 °C"
+      },
+      "iglu_adaptive_curve_0": {
+        "name": "Adaptive curve at 0 °C"
+      },
+      "iglu_adaptive_curve_p5": {
+        "name": "Adaptive curve at +5 °C"
+      },
+      "iglu_adaptive_curve_p10": {
+        "name": "Adaptive curve at +10 °C"
+      },
+      "iglu_adaptive_curve_p15": {
+        "name": "Adaptive curve at +15 °C"
+      },
+      "iglu_adaptive_curve_p20": {
+        "name": "Adaptive curve at +20 °C"
+      },
+      "iglu_service_cooling_mixing_valve_sp": {
+        "name": "Cooling mixing valve service SP"
+      },
+      "iglu_external_heater_power": {
+        "name": "External heater power"
+      },
+      "iglu_min_pump_speed_winter": {
+        "name": "Minimum pump speed, winter"
+      },
+      "iglu_max_boiler_t": {
+        "name": "Hot water tank maximum"
+      },
+      "iglu_heater_power_used": {
+        "name": "Heater power used",
+        "state": {
+          "0kw": "0kw",
+          "3kw": "3kw",
+          "6kw": "6kw",
+          "9kw": "9kw"
+        }
+      },
+      "iglu_max_water_t": {
+        "name": "Maximum flow temperature"
+      },
+      "iglu_heating_type": {
+        "name": "Heating system",
+        "state": {
+          "floor": "Floor",
+          "radiator": "Radiator",
+          "mix": "Mix"
+        }
+      },
+      "iglu_heater_power_max": {
+        "name": "Heater power maximum",
+        "state": {
+          "0kw": "0kw",
+          "3kw": "3kw",
+          "6kw": "6kw",
+          "9kw": "9kw"
+        }
+      },
+      "iglu_heating_power_aw": {
+        "name": "Nominal power",
+        "state": {
+          "4kw": "4kw",
+          "5kw": "5kw",
+          "6kw": "6kw",
+          "8kw": "8kw",
+          "9kw": "9kw",
+          "12kw": "12kw",
+          "14kw": "14kw",
+          "16kw": "16kw"
+        }
+      },
+      "iglu_fc_hist": {
+        "name": "Compressor inverter control SP histerysis"
+      },
+      "iglu_indoor_t_hist": {
+        "name": "Indoor temperature hysteresis"
+      },
+      "iglu_in_circuit_dt_lim": {
+        "name": "Indoor circuit delta temperature high limit"
+      },
+      "iglu_pid_indoor_deadband": {
+        "name": "Indoor temperature PID deadband"
+      },
+      "iglu_hot_water_hist": {
+        "name": "Hot water hysteresis"
+      },
+      "iglu_status": {
+        "name": "Operating status",
+        "state": {
+          "alarm": "Alarm",
+          "defrost": "Defrost",
+          "hot_water": "Hot water",
+          "heating": "Heating",
+          "cooling": "Cooling",
+          "electric_heater": "Electric heater",
+          "standby": "Standby",
+          "off": "Off"
+        }
+      },
+      "iglu_active_alarms": {
+        "name": "Active alarms"
+      },
+      "iglu_active_warnings": {
+        "name": "Active warnings"
+      },
+      "iglu_delta_t": {
+        "name": "Delta T flow/return"
+      },
+      "iglu_heat_produced_total": {
+        "name": "Heat produced, total"
+      },
+      "iglu_electricity_total": {
+        "name": "Electricity used, total"
+      },
+      "iglu_scop_lifetime": {
+        "name": "SCOP since start"
+      }
+    },
+    "switch": {
+      "iglu_on": {
+        "name": "Heat pump on"
+      },
+      "iglu_comfort": {
+        "name": "Comfort mode"
+      },
+      "iglu_eco": {
+        "name": "Away mode"
+      },
+      "iglu_hot_water_en": {
+        "name": "Hot water enabled"
+      },
+      "iglu_outdoor_unit_silent_mode_en": {
+        "name": "Outdoor unit silent mode"
+      }
+    },
+    "select": {
+      "iglu_mode": {
+        "name": "Operating mode",
+        "state": {
+          "auto": "Auto",
+          "summer": "Summer",
+          "winter": "Winter"
+        }
+      },
+      "iglu_disinfection_day": {
+        "name": "Disinfection day",
+        "state": {
+          "none": "None",
+          "monday": "Monday",
+          "tuesday": "Tuesday",
+          "wednesday": "Wednesday",
+          "thursday": "Thursday",
+          "friday": "Friday",
+          "saturday": "Saturday",
+          "sunday": "Sunday"
+        }
+      },
+      "iglu_heat_type_mode": {
+        "name": "Heat source",
+        "state": {
+          "compressor_and_heating_elements": "Compressor and heating elements",
+          "compressor_only": "Compressor only",
+          "heating_elements_only": "Heating elements only"
+        }
+      }
+    },
+    "number": {
+      "iglu_disinfection_hour": {
+        "name": "Disinfection hour"
+      },
+      "iglu_comfort_t": {
+        "name": "Comfort temperature setpoint"
+      },
+      "iglu_eco_t": {
+        "name": "Away flow setpoint"
+      },
+      "iglu_hot_water_sp": {
+        "name": "Hot water setpoint"
+      },
+      "iglu_indoor_sp": {
+        "name": "Indoor temperature setpoint"
+      },
+      "iglu_summer_t_on": {
+        "name": "Summer mode at outdoor temperature"
+      },
+      "iglu_winter_t_on": {
+        "name": "Winter mode at outdoor temperature"
+      },
+      "iglu_curve_offset": {
+        "name": "Heating curve offset"
+      },
+      "iglu_min_pump_speed_winter": {
+        "name": "Minimum pump speed, winter"
+      },
+      "iglu_max_boiler_t": {
+        "name": "Hot water tank maximum"
+      },
+      "iglu_max_water_t": {
+        "name": "Maximum flow temperature"
+      },
+      "iglu_indoor_t_hist": {
+        "name": "Indoor temperature hysteresis"
+      },
+      "iglu_hot_water_hist": {
+        "name": "Hot water hysteresis"
+      }
+    },
+    "lock": {
+      "iglu_control": {
+        "name": "Control access"
+      }
+    }
+  }
+}
