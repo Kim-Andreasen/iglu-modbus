@@ -3,7 +3,7 @@
 
 A local custom integration for the **IGLU Mono 8** heat pump. It talks to the pump's own Modbus TCP server, so no cloud and no extra gateway are needed.
 
-> Status: private draft, version 0.8.0. Developed against one pump (software 4.0218). Not affiliated with IGLU.
+> Status: version 0.8.0. Developed against one pump (software 4.0218). Not affiliated with IGLU.
 
 ![IGLU Modbus dashboard](docs/images/dashboard-overview.png)
 
@@ -38,7 +38,7 @@ The integration ships its own dashboard card, so no extra download is needed. Af
 
 ## Installation
 
-See [docs/install-and-setup.md](docs/install-and-setup.md). Step-by-step with screenshots for the pump side: [docs/enable-modbus.md](docs/enable-modbus.md).
+Manual copy, or through the Marketplace (the former HACS, built into Home Assistant 2026.11 and newer; HACS for older versions): see [docs/install-and-setup.md](docs/install-and-setup.md). Step-by-step with screenshots for the pump side: [docs/enable-modbus.md](docs/enable-modbus.md).
 
 ## Settings
 
