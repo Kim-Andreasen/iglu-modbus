@@ -1,9 +1,10 @@
 name: Validate
 
-# The HACS check only works on public repositories; add it when this one is published.
 on:
   push:
   pull_request:
+  schedule:
+    - cron: "0 5 * * 1"
 
 jobs:
   hassfest:
@@ -11,3 +12,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hacs/action@main
+        with:
+          category: integration
