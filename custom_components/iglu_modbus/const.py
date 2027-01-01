@@ -22,9 +22,10 @@ DEFAULT_FAST_INTERVAL = 15
 # Documented address -> FC3 PDU address. Verified 2026-12-10: Outdoor_T doc 23 is read at 22,
 # Water_Out_T 24 -> 23, Heating curve 330 -> 329 etc.
 DEFAULT_ADDRESS_OFFSET = -1
-# Bit registers (alarms/status/setting bits) are NOT verified live yet. Same offset as words is the only
-# consistent choice (bit 0 + word -1 would make doc 301 and 302 collide). Consequence: the alarm word at
-# documented address 0 has no valid Modbus address -> those 6 alarm entities stay unavailable until checked.
+# Bit registers use the same offset as words. Verified live on an IGLU Mono 8 (software 4.0218): the status/setting bits
+# read correctly and the control bits in word 300 and the heat source field in word 317 were written and read back
+# (see "Tested controls" in the README). The alarm word at documented address 0 has no address -1, so it is read at 0;
+# its alarm bits have not been seen set yet.
 DEFAULT_BIT_OFFSET = -1
 
 WORD_ORDER_AUTO = "auto"
