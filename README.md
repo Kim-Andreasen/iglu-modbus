@@ -3,7 +3,7 @@
 
 A local custom integration for the **IGLU Mono 8** heat pump. It talks to the pump's own Modbus TCP server, so no cloud and no extra gateway are needed.
 
-> Status: version 0.8.0. Developed against one pump (software 4.0218). Not affiliated with IGLU.
+> Status: version 0.8.2. One heat pump per Home Assistant installation. Developed against one pump (software 4.0218). Not affiliated with IGLU.
 
 ![IGLU Modbus dashboard](docs/images/dashboard-overview.png)
 
@@ -21,6 +21,21 @@ All register addresses come from the manufacturer's document *IGLU-Modbus-regist
 ## Writing to the pump
 
 Writing is off by default. A **lock** entity (`lock.iglu_control`) must be unlocked first; it can be protected by a digits-only code and locks itself again after a set time (default 60 minutes). Only a short whitelist of registers can be written (`writes.py`), each with the min/max from the manufacturer's document. Every write is verified by reading it back.
+
+### Tested controls
+
+All of these were tested by the author on one IGLU Mono 8 (software 4.0218) over Modbus TCP, with the lock unlocked: each change was made from Home Assistant, the integration read the register back and confirmed it, and the heat pump followed. The bit controls are changed with read-modify-write, so the other bits of the word stay as they were read.
+
+| Control | Entity | Register (documented address) | Tested |
+|---|---|---|---|
+| Heat pump on/off | `switch.iglu_on` | 300, bit 0 | yes |
+| Comfort | `switch.iglu_comfort` | 300, bit 1 | yes |
+| Away | `switch.iglu_eco` | 300, bit 2 | yes |
+| Hot water enabled | `switch.iglu_hot_water_en` | 300, bit 5 | yes |
+| Silent outdoor unit | `switch.iglu_outdoor_unit_silent_mode_en` | 300, bit 9 | yes |
+| Heat source | `select.iglu_heat_type_mode` | 317, bits 0-3 | yes |
+
+Other models or software versions have not been tested. Please report what you see.
 
 ## Dashboard included
 
