@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import voluptuous as vol
 
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_call_later
@@ -177,6 +177,7 @@ def async_register_services(hass: HomeAssistant) -> None:
         coord = entries[0].runtime_data.coordinators["fast"]
         key, active = call.data["key"], call.data["active"]
 
+        @callback
         def _apply(on: bool) -> None:
             if on:
                 coord.overrides[key] = True
@@ -194,8 +195,14 @@ def async_register_services(hass: HomeAssistant) -> None:
         if notifier is not None:
             (notifier.sim_notify.add if (active and call.data["notify"]) else notifier.sim_notify.discard)(key)
         _apply(active)
+
+        @callback
+        def _auto_clear(_now) -> None:
+            sim_timers.pop(key, None)
+            _apply(False)  # runs in the event loop (a plain lambda would run in an executor thread)
+
         if active:
-            sim_timers[key] = async_call_later(hass, call.data["minutes"] * 60, lambda _now: _apply(False))
+            sim_timers[key] = async_call_later(hass, call.data["minutes"] * 60, _auto_clear)
 
     async def _del_test(call: ServiceCall) -> None:
         """Stop every test alarm and delete only the test entries from the log (HA only, nothing on the pump)."""
