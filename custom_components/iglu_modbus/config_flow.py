@@ -9,7 +9,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
-from homeassistant.helpers.selector import BooleanSelector, NumberSelector, NumberSelectorConfig, NumberSelectorMode, SelectSelector, SelectSelectorConfig, SelectSelectorMode
+from homeassistant.helpers.selector import BooleanSelector, NumberSelector, NumberSelectorConfig, NumberSelectorMode, SelectSelector, SelectSelectorConfig, SelectSelectorMode, TextSelector, TextSelectorConfig, TextSelectorType
 
 from .const import (
     CONF_AUTO_LOCK,
@@ -126,7 +126,7 @@ class IgluOptionsFlow(OptionsFlow):
                 vol.Required(CONF_BIT_OFFSET, default=opts.get(CONF_BIT_OFFSET, DEFAULT_BIT_OFFSET)): vol.All(
                     NumberSelector(NumberSelectorConfig(min=-1, max=1, step=1, mode=NumberSelectorMode.BOX)), vol.Coerce(int)
                 ),
-                vol.Optional(CONF_CODE, description={"suggested_value": opts.get(CONF_CODE, "")}): str,
+                vol.Optional(CONF_CODE, description={"suggested_value": opts.get(CONF_CODE, "")}): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
                 vol.Required(CONF_AUTO_LOCK, default=opts.get(CONF_AUTO_LOCK, DEFAULT_AUTO_LOCK)): vol.All(
                     int, vol.Range(min=0, max=1440)
                 ),
