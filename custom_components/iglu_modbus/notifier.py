@@ -13,11 +13,10 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import datetime
 from typing import TYPE_CHECKING, Any
-from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 
 from .const import CONF_LANGUAGE, DEFAULT_LANGUAGE, DOMAIN
 
@@ -72,11 +71,7 @@ class AlarmNotifier:
         return self._names[lang].get(key, key)
 
     def _when(self, ts: float, lang: str) -> str:
-        try:
-            tz = ZoneInfo(self._hass.config.time_zone)
-        except Exception:  # noqa: BLE001
-            tz = None
-        d = datetime.fromtimestamp(ts, tz)
+        d = dt_util.as_local(dt_util.utc_from_timestamp(ts))  # Home Assistant's own time zone, no disk read
         return f"{d.day} {_TEXT[lang]['mon'][d.month - 1]}, {d:%H:%M}"
 
     @staticmethod
